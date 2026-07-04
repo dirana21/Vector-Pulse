@@ -1,6 +1,6 @@
 # Vector Pulse lib layout
 
-This folder is split by responsibility, so new code has an obvious home.
+This folder is split by responsibility.
 
 - `core/` - app-wide infrastructure that is not tied to one screen.
   - `assets/` - runtime asset caches and loaders.
@@ -20,6 +20,3 @@ This folder is split by responsibility, so new code has an obvious home.
   - `dialogs/` - reusable game dialogs.
   - `overlays/` - HUD, boss intro, pause/death/level overlays.
   - `rendering/` - custom painters, character painters, weapon painters.
-
-Current goal: files are moved into SOLID-friendly boundaries without changing behavior.
-Next good step: split `game/engine/game_engine.dart` into smaller orchestration services.

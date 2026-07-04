@@ -380,10 +380,14 @@ class SaveSystem {
   static double get globalGoldMultiplier =>
       1.0 + _globalTalentPercent(GlobalTalentStat.gold);
 
-  static Future<bool> exchangeCrystalForGold() async {
-    final paid = await spendCrystals(1);
-    if (!paid) return false;
-    await addGold(100);
+  static Future<bool> exchangeCrystalForGold([int amount = 1]) async {
+    if (amount <= 0) return false;
+    if (globalCrystals < amount) return false;
+    globalCrystals -= amount;
+    globalGold += amount * 100;
+    final prefs = await SharedPreferences.getInstance();
+    await _persistSecure(prefs);
+    await _clearLegacySave(prefs);
     return true;
   }
 

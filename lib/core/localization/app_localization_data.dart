@@ -290,6 +290,39 @@ const _ru = <String, String>{
   'exchange_tooltip': 'Обменять 1 кристалл на 100 золота',
   'exchange_success': '1 💎 ОБМЕНЯН НА 100 🪙',
   'exchange_fail': 'НЕТ КРИСТАЛЛОВ ДЛЯ ОБМЕНА',
+  'exchange_success_amount': '{crystals} 💎 ОБМЕНЯНО НА {gold} 🪙',
+  'exchange_dialog_title': 'БОЕВОЙ ОБМЕН',
+  'exchange_dialog_hint':
+      'Выберите, сколько алмазов превратить в золото. Курс фиксированный: 1 алмаз = 100 золота.',
+  'exchange_amount_label': 'Алмазов для обмена',
+  'exchange_receive_label': 'Получите {gold} золота',
+  'exchange_all': 'Все',
+  'exchange_confirm': 'ОБМЕНЯТЬ',
+  'exchange_invalid_amount': 'Столько алмазов нет',
+  'shop_details': 'ПОДРОБНЕЕ',
+  'shop_item_use': 'ЗАЧЕМ НУЖНО',
+  'shop_item_reward': 'ПОЛУЧИШЬ',
+  'shop_detail_hero_ticket':
+      'Билет героя открывает любого закрытого героя без траты золота. Если билет есть, на карточке героя покупка пройдет через билет.',
+  'shop_detail_gold_boost':
+      'Усиление срабатывает автоматически в следующих забегах и удваивает полученное золото после боя.',
+  'shop_detail_mastery_boost':
+      'Усиление срабатывает автоматически в следующих забегах и удваивает опыт мастерства выбранного героя.',
+  'shop_detail_exchange':
+      'Быстрый способ превратить лишние алмазы в золото для героев и глобальных талантов.',
+  'shop_detail_daily':
+      'Ежедневная награда помогает стабильно копить золото и алмазы без покупок.',
+  'shop_detail_ad':
+      'Просмотр рекламы выдает алмазы сразу после успешного завершения ролика.',
+  'shop_detail_hero':
+      'Открывает героя навсегда. После открытия его можно выбрать в базе и прокачивать отдельно.',
+  'shop_detail_crystals':
+      'Алмазы нужны для скинов, билетов героя, бустеров и быстрого обмена на золото.',
+  'shop_detail_bundle':
+      'Набор дает несколько ресурсов сразу и ускоряет старт аккаунта.',
+  'shop_detail_boost':
+      'Усиление хранится на аккаунте и применяется к следующим забегам автоматически.',
+  'shop_detail_generic': 'Предмет добавляет ресурсы или постоянный прогресс аккаунта.',
   'shop_title': 'МАГАЗИН',
   'gold': 'золота',
   'diamonds': 'алмазов',
@@ -448,6 +481,39 @@ const _en = <String, String>{
   'exchange_tooltip': 'Exchange 1 crystal for 100 gold',
   'exchange_success': '1 💎 EXCHANGED FOR 100 🪙',
   'exchange_fail': 'NO CRYSTALS TO EXCHANGE',
+  'exchange_success_amount': '{crystals} 💎 EXCHANGED FOR {gold} 🪙',
+  'exchange_dialog_title': 'COMBAT EXCHANGE',
+  'exchange_dialog_hint':
+      'Choose how many diamonds to turn into gold. Fixed rate: 1 diamond = 100 gold.',
+  'exchange_amount_label': 'Diamonds to exchange',
+  'exchange_receive_label': 'You receive {gold} gold',
+  'exchange_all': 'All',
+  'exchange_confirm': 'EXCHANGE',
+  'exchange_invalid_amount': 'You do not have that many diamonds',
+  'shop_details': 'DETAILS',
+  'shop_item_use': 'USE',
+  'shop_item_reward': 'YOU GET',
+  'shop_detail_hero_ticket':
+      'A hero ticket unlocks any locked hero without spending gold. If you have a ticket, hero cards spend it first.',
+  'shop_detail_gold_boost':
+      'This boost is consumed automatically in upcoming runs and doubles gold earned after combat.',
+  'shop_detail_mastery_boost':
+      'This boost is consumed automatically in upcoming runs and doubles mastery XP for the selected hero.',
+  'shop_detail_exchange':
+      'A fast way to turn spare diamonds into gold for heroes and global talents.',
+  'shop_detail_daily':
+      'A daily reward that steadily adds gold and diamonds without purchases.',
+  'shop_detail_ad':
+      'Watching an ad grants diamonds immediately after the rewarded video completes.',
+  'shop_detail_hero':
+      'Unlocks the hero permanently. After that, the hero can be selected and mastered from the base.',
+  'shop_detail_crystals':
+      'Diamonds are used for skins, hero tickets, boosters, and quick gold exchange.',
+  'shop_detail_bundle':
+      'Bundles grant several resources at once and speed up account progression.',
+  'shop_detail_boost':
+      'The boost is stored on the account and applies automatically to upcoming runs.',
+  'shop_detail_generic': 'This item adds resources or permanent account progress.',
   'shop_title': 'SHOP',
   'gold': 'gold',
   'diamonds': 'diamonds',

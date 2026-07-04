@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:vector_pulse/core/localization/app_localizations.dart';
 import 'package:vector_pulse/core/services/rewarded_ad_service.dart';
 import 'package:vector_pulse/core/services/save_system.dart';
@@ -17,7 +18,12 @@ class _ShopScreenState extends State<ShopScreen> {
   String? _busyItemId;
 
   Future<void> _handleItem(ShopItemDef item) async {
-    if (_busyItemId != null || !_canAct(item)) return;
+    if (_busyItemId != null) return;
+    if (item.id == 'crystal_to_gold') {
+      await _showExchangeDialog(item);
+      return;
+    }
+    if (!_canAct(item)) return;
     setState(() => _busyItemId = item.id);
 
     var success = false;
@@ -38,11 +44,6 @@ class _ShopScreenState extends State<ShopScreen> {
       } else {
         message = context.tr('ad_incomplete');
       }
-    } else if (item.id == 'crystal_to_gold') {
-      success = await SaveSystem.exchangeCrystalForGold();
-      message = success
-          ? context.tr('exchange_success')
-          : context.tr('not_enough_diamonds');
     } else if (item.heroName != null) {
       final heroName = item.heroName!;
       if (SaveSystem.unlockedCharacters.contains(heroName)) {
@@ -176,6 +177,207 @@ class _ShopScreenState extends State<ShopScreen> {
     );
   }
 
+  Future<void> _showExchangeDialog(ShopItemDef item) async {
+    if (!_canAct(item)) {
+      _showSnack(context.tr('not_enough_diamonds'), false);
+      return;
+    }
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (_) => _ExchangeDialog(
+        item: item,
+        maxAmount: SaveSystem.globalCrystals,
+      ),
+    );
+    if (amount == null) return;
+
+    final success = await SaveSystem.exchangeCrystalForGold(amount);
+    if (!mounted) return;
+    setState(() {});
+    _showSnack(
+      success
+          ? context.trf('exchange_success_amount', {
+              'crystals': amount,
+              'gold': amount * 100,
+            })
+          : context.tr('not_enough_diamonds'),
+      success,
+    );
+  }
+  void _showItemDetails(ShopItemDef item) {
+    final rewards = _rewardLabels(item);
+    final price = _actionLabel(item);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 390, maxHeight: 620),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF070A12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: item.color.withValues(alpha: 0.55)),
+                boxShadow: [
+                  BoxShadow(
+                    color: item.color.withValues(alpha: 0.16),
+                    blurRadius: 24,
+                  ),
+                ],
+              ),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: item.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: item.color.withValues(alpha: 0.48),
+                          ),
+                        ),
+                        child: Icon(item.icon, color: item.color),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.lt(item.title),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              context.lt(item.subtitle),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        icon: const Icon(Icons.close),
+                        color: Colors.white60,
+                        tooltip: context.tr('close'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _DetailBlock(
+                    title: context.tr('shop_item_use'),
+                    child: Text(
+                      _detailText(item),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        height: 1.36,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _DetailBlock(
+                    title: context.tr('price'),
+                    child: Row(
+                      children: [
+                        Icon(_priceIcon(item), color: item.color, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            price,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (rewards.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _DetailBlock(
+                      title: context.tr('shop_item_reward'),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final reward in rewards)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: item.color.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: item.color.withValues(alpha: 0.34),
+                                ),
+                              ),
+                              child: Text(
+                                reward,
+                                style: TextStyle(
+                                  color: item.color,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _detailText(ShopItemDef item) {
+    if (item.id == 'hero_ticket') return context.tr('shop_detail_hero_ticket');
+    if (item.id == 'gold_boost_3') return context.tr('shop_detail_gold_boost');
+    if (item.id == 'mastery_boost_3') {
+      return context.tr('shop_detail_mastery_boost');
+    }
+    if (item.id == 'crystal_to_gold') return context.tr('shop_detail_exchange');
+    if (item.id == 'daily_pulse') return context.tr('shop_detail_daily');
+    if (item.id == 'ad_crystals') return context.tr('shop_detail_ad');
+    if (item.heroName != null) return context.tr('shop_detail_hero');
+    return switch (item.section) {
+      ShopSection.crystals => context.tr('shop_detail_crystals'),
+      ShopSection.bundles => context.tr('shop_detail_bundle'),
+      ShopSection.boosts => context.tr('shop_detail_boost'),
+      _ => context.tr('shop_detail_generic'),
+    };
+  }
+
   List<ShopItemDef> _itemsFor(ShopSection section) =>
       _items.where((item) => item.section == section).toList();
 
@@ -233,6 +435,7 @@ class _ShopScreenState extends State<ShopScreen> {
                           priceIcon: _priceIcon,
                           rewardLabels: _rewardLabels,
                           onTap: _handleItem,
+                          onInfo: _showItemDetails,
                         ),
                     ],
                   ),
@@ -428,6 +631,7 @@ class _ShopSectionView extends StatelessWidget {
   final IconData Function(ShopItemDef item) priceIcon;
   final List<String> Function(ShopItemDef item) rewardLabels;
   final ValueChanged<ShopItemDef> onTap;
+  final ValueChanged<ShopItemDef> onInfo;
 
   const _ShopSectionView({
     required this.items,
@@ -437,6 +641,7 @@ class _ShopSectionView extends StatelessWidget {
     required this.priceIcon,
     required this.rewardLabels,
     required this.onTap,
+    required this.onInfo,
   });
 
   @override
@@ -468,6 +673,7 @@ class _ShopSectionView extends StatelessWidget {
               priceIcon: priceIcon(item),
               rewardLabels: rewardLabels(item),
               onTap: () => onTap(item),
+              onInfo: () => onInfo(item),
             );
           },
         );
@@ -484,6 +690,7 @@ class _ShopItemCard extends StatelessWidget {
   final IconData priceIcon;
   final List<String> rewardLabels;
   final VoidCallback onTap;
+  final VoidCallback onInfo;
 
   const _ShopItemCard({
     required this.item,
@@ -493,6 +700,7 @@ class _ShopItemCard extends StatelessWidget {
     required this.priceIcon,
     required this.rewardLabels,
     required this.onTap,
+    required this.onInfo,
   });
 
   @override
@@ -568,6 +776,16 @@ class _ShopItemCard extends StatelessWidget {
                   ],
                 ),
               ),
+              IconButton(
+                onPressed: onInfo,
+                tooltip: context.tr('shop_details'),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.info_outline,
+                  color: inactive ? Colors.white38 : item.color,
+                  size: 20,
+                ),
+              ),
             ],
           ),
           const Spacer(),
@@ -639,6 +857,274 @@ class _ShopItemCard extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExchangeDialog extends StatefulWidget {
+  final ShopItemDef item;
+  final int maxAmount;
+
+  const _ExchangeDialog({required this.item, required this.maxAmount});
+
+  @override
+  State<_ExchangeDialog> createState() => _ExchangeDialogState();
+}
+
+class _ExchangeDialogState extends State<_ExchangeDialog> {
+  late final TextEditingController _controller;
+  late int _amount;
+
+  @override
+  void initState() {
+    super.initState();
+    _amount = widget.maxAmount > 0 ? 1 : 0;
+    _controller = TextEditingController(text: '$_amount');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _canExchange => _amount > 0 && _amount <= widget.maxAmount;
+
+  void _setAmount(int value) {
+    final next = value.clamp(0, widget.maxAmount).toInt();
+    setState(() {
+      _amount = next;
+      _controller.text = '$next';
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
+    });
+  }
+
+  Widget _quickButton(String label, int value) {
+    return OutlinedButton(
+      onPressed: () => _setAmount(value),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: widget.item.color,
+        side: BorderSide(color: widget.item.color.withValues(alpha: 0.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final goldAmount = _amount * 100;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380, maxHeight: 620),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF070A12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: widget.item.color.withValues(alpha: 0.58),
+              width: 1.4,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: widget.item.color.withValues(alpha: 0.18),
+                blurRadius: 24,
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(widget.item.icon, color: widget.item.color, size: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        context.tr('exchange_dialog_title'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                      color: Colors.white60,
+                      tooltip: context.tr('close'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.tr('exchange_dialog_hint'),
+                  style: const TextStyle(
+                    color: Colors.white60,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _controller,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (value) {
+                    setState(() {
+                      _amount = int.tryParse(value) ?? 0;
+                    });
+                  },
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: context.tr('exchange_amount_label'),
+                    labelStyle: const TextStyle(color: Colors.white54),
+                    suffixText: '/ ${widget.maxAmount}',
+                    suffixStyle: const TextStyle(color: Colors.white38),
+                    errorText: _amount > widget.maxAmount
+                        ? context.tr('exchange_invalid_amount')
+                        : null,
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.06),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                        color: widget.item.color.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: widget.item.color),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _quickButton('1', 1),
+                    if (widget.maxAmount >= 5) _quickButton('5', 5),
+                    if (widget.maxAmount >= 10) _quickButton('10', 10),
+                    _quickButton(context.tr('exchange_all'), widget.maxAmount),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: widget.item.color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: widget.item.color.withValues(alpha: 0.36),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.monetization_on,
+                        color: Colors.amberAccent,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.trf('exchange_receive_label', {
+                            'gold': goldAmount,
+                          }),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 42,
+                  child: FilledButton.icon(
+                    onPressed: _canExchange
+                        ? () => Navigator.of(context).pop(_amount)
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: widget.item.color,
+                      foregroundColor: Colors.black,
+                      disabledBackgroundColor: Colors.white10,
+                      disabledForegroundColor: Colors.white38,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    icon: const Icon(Icons.currency_exchange),
+                    label: Text(
+                      context.tr('exchange_confirm'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailBlock extends StatelessWidget {
+  final String title;
+  final Widget child;
+
+  const _DetailBlock({required this.title, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.055),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.0,
+            ),
+          ),
+          const SizedBox(height: 7),
+          child,
         ],
       ),
     );

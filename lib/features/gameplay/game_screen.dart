@@ -33,6 +33,7 @@ class _GameScreenState extends State<GameScreen>
   bool isExiting = false;
   bool isPauseMenuOpen = false;
   bool isReviveAdLoading = false;
+  bool _gameplayAudioPaused = false;
   Offset _joystickVector = Offset.zero;
 
   static const double _joystickSize = 126.0;
@@ -75,13 +76,38 @@ class _GameScreenState extends State<GameScreen>
         for (final cue in engine.drainAudioCues()) {
           AudioSystem.playEffect(cue.family, cue.variant);
         }
+        _syncGameplayAudioPause();
         setState(() {});
       });
       _ticker!.start();
     }
   }
 
-  void _forceUpdate() => setState(() {});
+  void _forceUpdate() {
+    setState(() {});
+    _syncGameplayAudioPause();
+  }
+
+  bool get _shouldPauseGameplayAudio =>
+      engine.isLevelUp ||
+      engine.isChestOpening ||
+      engine.isMathTime ||
+      engine.isMerchantOpen ||
+      isPauseMenuOpen ||
+      engine.isPaused ||
+      engine.isGameOver ||
+      engine.bossDefeated;
+
+  void _syncGameplayAudioPause() {
+    final shouldPause = _shouldPauseGameplayAudio;
+    if (shouldPause == _gameplayAudioPaused) return;
+    _gameplayAudioPaused = shouldPause;
+    if (shouldPause) {
+      AudioSystem.pauseGameplay();
+    } else {
+      AudioSystem.resumeGameplay();
+    }
+  }
 
   bool get _gameInputEnabled =>
       !engine.isGameOver &&
@@ -873,6 +899,7 @@ class _GameScreenState extends State<GameScreen>
                         engine.isPaused = true;
                         AudioSystem.pauseMusic();
                       });
+                      _syncGameplayAudioPause();
                     },
                   ),
                 ),
@@ -924,6 +951,7 @@ class _GameScreenState extends State<GameScreen>
                                     engine.lastTime = Duration.zero;
                                     AudioSystem.resumeMusic();
                                   });
+                                  _syncGameplayAudioPause();
                                 },
                               ),
                               const SizedBox(height: 14),

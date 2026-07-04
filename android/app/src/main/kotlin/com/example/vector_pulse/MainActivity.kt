@@ -9,6 +9,7 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -49,6 +50,14 @@ class MainActivity : FlutterActivity() {
                     audio.resumeMusic()
                     result.success(null)
                 }
+                "pauseGameplay" -> {
+                    audio.pauseGameplay()
+                    result.success(null)
+                }
+                "resumeGameplay" -> {
+                    audio.resumeGameplay()
+                    result.success(null)
+                }
                 "playSfx" -> {
                     audio.playSfx(
                         call.argument<String>("family") ?: "pulse",
@@ -74,7 +83,10 @@ private class GameAudio(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val activeFamilyStreams = mutableMapOf<String, Int>()
     private val activeFamilyPlayers = mutableMapOf<String, MediaPlayer>()
+    private val pausedFamilyPlayers = mutableSetOf<String>()
     private val familyStopTokens = mutableMapOf<String, Int>()
+    private val familyStopAtMs = mutableMapOf<String, Long>()
+    private val familyStopRemainingMs = mutableMapOf<String, Long>()
     private val soundPool = SoundPool.Builder()
         .setMaxStreams(16)
         .setAudioAttributes(
@@ -115,6 +127,9 @@ private class GameAudio(private val context: Context) {
 
     private fun stopFamily(family: String) {
         familyStopTokens[family] = (familyStopTokens[family] ?: 0) + 1
+        familyStopAtMs.remove(family)
+        familyStopRemainingMs.remove(family)
+        pausedFamilyPlayers.remove(family)
         activeFamilyStreams.remove(family)?.let { soundPool.stop(it) }
         activeFamilyPlayers.remove(family)?.let { releasePlayer(it) }
     }
@@ -123,15 +138,35 @@ private class GameAudio(private val context: Context) {
         if (durationMs == null) return
         val token = (familyStopTokens[family] ?: 0) + 1
         familyStopTokens[family] = token
+        familyStopAtMs[family] = SystemClock.uptimeMillis() + durationMs.toLong()
+        familyStopRemainingMs.remove(family)
+        postLongStopCheck(family, player, token)
+    }
+
+    private fun postLongStopCheck(family: String, player: MediaPlayer, token: Int) {
+        val stopAt = familyStopAtMs[family] ?: return
+        val delay = maxOf(16L, stopAt - SystemClock.uptimeMillis())
         mainHandler.postDelayed({
             if (familyStopTokens[family] == token &&
                 activeFamilyPlayers[family] == player
             ) {
-                activeFamilyPlayers.remove(family)
-                familyStopTokens.remove(family)
-                releasePlayer(player)
+                if (gameplayPaused) {
+                    postLongStopCheck(family, player, token)
+                    return@postDelayed
+                }
+                val currentStopAt = familyStopAtMs[family] ?: return@postDelayed
+                if (SystemClock.uptimeMillis() >= currentStopAt) {
+                    activeFamilyPlayers.remove(family)
+                    familyStopTokens.remove(family)
+                    familyStopAtMs.remove(family)
+                    familyStopRemainingMs.remove(family)
+                    pausedFamilyPlayers.remove(family)
+                    releasePlayer(player)
+                } else {
+                    postLongStopCheck(family, player, token)
+                }
             }
-        }, durationMs.toLong())
+        }, delay)
     }
 
     private fun playLongAsset(
@@ -173,6 +208,9 @@ private class GameAudio(private val context: Context) {
                     activeFamilyPlayers.remove(family)
                 }
                 familyStopTokens.remove(family)
+                familyStopAtMs.remove(family)
+                familyStopRemainingMs.remove(family)
+                pausedFamilyPlayers.remove(family)
                 completed.release()
             }
             mediaPlayer.prepare()
@@ -481,6 +519,14 @@ private class GameAudio(private val context: Context) {
         "boss_alarm"
     )
 
+    private val pauseAllowedFamilies = setOf(
+        "level_up",
+        "evolution_ready",
+        "evolution",
+        "chest_open",
+        "boss_death"
+    )
+
     private val maxSfxDurationMs: Map<String, Int> = mapOf(
         "pulse" to 520,
         "orbital" to 620,
@@ -506,10 +552,12 @@ private class GameAudio(private val context: Context) {
 
     @Volatile private var musicRunning = false
     @Volatile private var musicPaused = false
+    @Volatile private var gameplayPaused = false
     @Volatile private var musicGeneration = 0
     private var musicThread: Thread? = null
 
     fun playSfx(family: String, variant: Int, durationMs: Int? = null) {
+        if (gameplayPaused && family !in pauseAllowedFamilies) return
         val sounds = soundFamilies[family] ?: pulse
         val volume = when (family) {
             "flame" -> 0.23f
@@ -660,20 +708,88 @@ private class GameAudio(private val context: Context) {
         musicPaused = false
     }
 
+    fun pauseGameplay() {
+        if (gameplayPaused) return
+        val now = SystemClock.uptimeMillis()
+        familyStopAtMs.forEach { (family, stopAt) ->
+            familyStopRemainingMs[family] = maxOf(0L, stopAt - now)
+        }
+        familyStopAtMs.clear()
+        gameplayPaused = true
+        try {
+            soundPool.autoPause()
+        } catch (_: Exception) {
+        }
+        activeFamilyPlayers.forEach { (family, player) ->
+            try {
+                if (player.isPlaying) {
+                    player.pause()
+                    pausedFamilyPlayers.add(family)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun resumeGameplay() {
+        if (!gameplayPaused) return
+        gameplayPaused = false
+        val now = SystemClock.uptimeMillis()
+        familyStopRemainingMs.forEach { (family, remainingMs) ->
+            val player = activeFamilyPlayers[family] ?: return@forEach
+            val token = familyStopTokens[family] ?: return@forEach
+            familyStopAtMs[family] = now + remainingMs
+            postLongStopCheck(family, player, token)
+        }
+        familyStopRemainingMs.clear()
+        try {
+            soundPool.autoResume()
+        } catch (_: Exception) {
+        }
+        val pausedFamilies = pausedFamilyPlayers.toList()
+        pausedFamilyPlayers.clear()
+        pausedFamilies.forEach { family ->
+            activeFamilyPlayers[family]?.let { player ->
+                try {
+                    player.start()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     fun stopMusic() {
         musicRunning = false
         musicGeneration++
         musicThread?.interrupt()
         musicThread = null
+        stopSfx()
+    }
+
+    private fun stopSfx() {
+        mainHandler.removeCallbacksAndMessages(null)
+        activeFamilyStreams.values.forEach { streamId ->
+            try {
+                soundPool.stop(streamId)
+            } catch (_: Exception) {
+            }
+        }
+        activeFamilyPlayers.values.forEach { releasePlayer(it) }
+        activeFamilyPlayers.clear()
+        pausedFamilyPlayers.clear()
+        familyStopTokens.clear()
+        familyStopAtMs.clear()
+        familyStopRemainingMs.clear()
+        activeFamilyStreams.clear()
+        gameplayPaused = false
+        try {
+            soundPool.autoResume()
+        } catch (_: Exception) {
+        }
     }
 
     fun release() {
         stopMusic()
-        mainHandler.removeCallbacksAndMessages(null)
-        activeFamilyPlayers.values.forEach { releasePlayer(it) }
-        activeFamilyPlayers.clear()
-        familyStopTokens.clear()
-        activeFamilyStreams.clear()
         soundPool.release()
     }
 }

@@ -181,6 +181,22 @@ void main() {
     await SaveSystem.init();
   });
 
+  test('crystal exchange supports custom amounts', () async {
+    SharedPreferences.setMockInitialValues({});
+    await SaveSystem.init();
+    SaveSystem.globalGold = 50;
+    SaveSystem.globalCrystals = 7;
+
+    expect(await SaveSystem.exchangeCrystalForGold(3), true);
+    expect(SaveSystem.globalGold, 350);
+    expect(SaveSystem.globalCrystals, 4);
+
+    expect(await SaveSystem.exchangeCrystalForGold(0), false);
+    expect(await SaveSystem.exchangeCrystalForGold(5), false);
+    expect(SaveSystem.globalGold, 350);
+    expect(SaveSystem.globalCrystals, 4);
+  });
+
   test('global talent tree has valid branches and reachable links', () {
     expect(globalTalentBranches.length, 3);
     expect(

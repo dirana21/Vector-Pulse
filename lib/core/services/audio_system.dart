@@ -7,11 +7,20 @@ class AudioSystem {
   static const _channel = MethodChannel('vector_pulse/audio');
   static final Map<String, int> _lastSoundAt = {};
   static bool _musicStarted = false;
+  static bool _gameplayPaused = false;
   static int? _musicTheme;
+  static const Set<String> _pauseAllowedEffects = {
+    'level_up',
+    'evolution_ready',
+    'evolution',
+    'chest_open',
+    'boss_death',
+  };
 
   static Future<void> startMusic(GameMapDef map) async {
     if (_musicStarted && _musicTheme == map.musicTheme) return;
     _musicStarted = true;
+    _gameplayPaused = false;
     _musicTheme = map.musicTheme;
     try {
       await _channel.invokeMethod('startMusic', {
@@ -36,6 +45,7 @@ class AudioSystem {
 
   static Future<void> stopMusic() async {
     _musicStarted = false;
+    _gameplayPaused = false;
     try {
       await _channel.invokeMethod('stopMusic');
     } catch (_) {
@@ -59,7 +69,28 @@ class AudioSystem {
     }
   }
 
+  static Future<void> pauseGameplay() async {
+    if (_gameplayPaused) return;
+    _gameplayPaused = true;
+    try {
+      await _channel.invokeMethod('pauseGameplay');
+    } catch (_) {
+      
+    }
+  }
+
+  static Future<void> resumeGameplay() async {
+    if (!_gameplayPaused) return;
+    _gameplayPaused = false;
+    try {
+      await _channel.invokeMethod('resumeGameplay');
+    } catch (_) {
+      
+    }
+  }
+
   static void playWeapon(WeaponType weapon, {int? durationMs}) {
+    if (_gameplayPaused) return;
     final family = _familyFor(weapon);
     final now = DateTime.now().millisecondsSinceEpoch;
     final throttle = _throttleFor(family);
@@ -75,12 +106,14 @@ class AudioSystem {
   }
 
   static void playSkill() {
+    if (_gameplayPaused) return;
     _channel
         .invokeMethod<void>('playSfx', {'family': 'skill', 'variant': 0})
         .catchError((_) {});
   }
 
   static void playEffect(String family, int variant) {
+    if (_gameplayPaused && !_pauseAllowedEffects.contains(family)) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     final throttle = switch (family) {
       'enemy_hit' => 42,
